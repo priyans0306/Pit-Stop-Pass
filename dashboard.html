@@ -1,0 +1,374 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Pit Stop Pass</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="js/config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .leaflet-container { font-family: "Instrument Sans", sans-serif; z-index: 1; }
+    .psp-map-pin { background: transparent; border: none; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col lg:flex-row bg-surface text-on-surface">
+
+    <!-- Shared Dark Tarmac Sidebar -->
+    <aside id="app-sidebar"></aside>
+
+    <!-- Main Dashboard Content -->
+    <main class="flex-1 min-w-0 max-w-[1280px] w-full mx-auto px-gutter-md md:px-page-margin py-gutter-xl flex flex-col gap-gutter-xl">
+
+      <!-- Top Band: Greeting + Rank & XP Progress + Active Pass Card -->
+      <section aria-labelledby="rider-overview-heading" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+
+        <!-- Left 7 Cols: Greeting & Rank XP Card -->
+        <div class="lg:col-span-7 bg-surface-container rounded-xl border border-outline-variant p-gutter-lg md:p-gutter-xl flex flex-col justify-between gap-gutter-lg h-full">
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <span id="dashboard-clock-label" class="font-mono text-mono-md text-on-surface-variant uppercase tracking-wider">Rollout Ready • India Highway</span>
+              <span id="rank-badge" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-milestone-yellow text-on-milestone-yellow font-label text-label-sm uppercase tracking-wider">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">military_tech</span>
+                <span id="rank-badge-text">Highway Captain • Tier 4</span>
+              </span>
+            </div>
+
+            <h1 id="rider-overview-heading" class="font-display text-display-lg-mobile md:text-display-lg text-on-surface text-balance uppercase">
+              Morning, Aarav. Ready for NH48?
+            </h1>
+            <p id="xp-subtext" class="font-body text-body-lg text-on-surface-variant max-w-prose text-pretty">
+              720 XP away from <strong class="text-on-surface font-semibold">Expressway Legend</strong>. Check in at upcoming pit stops to pocket perks and level up.
+            </p>
+          </div>
+
+          <!-- XP Progress Bar -->
+          <div class="pt-gutter-md border-t-2 border-dashed border-milestone-yellow flex flex-col gap-gutter-sm">
+            <div class="flex items-baseline justify-between gap-gutter-sm">
+              <span class="font-label text-label-lg text-on-surface">Rider XP Progress</span>
+              <span id="xp-counter" class="font-mono text-mono-md text-on-surface tabular-nums">4,280 / 5,000 XP</span>
+            </div>
+            <div id="xp-progressbar" class="w-full h-3.5 rounded-full bg-surface-container-low overflow-hidden p-gutter-xs" role="progressbar" aria-valuenow="86" aria-valuemin="0" aria-valuemax="100" aria-label="XP progress">
+              <div id="xp-bar" class="h-full rounded-full bg-milestone-yellow transition-all duration-surface-enter ease-surface-enter" style="width: 85.6%;"></div>
+            </div>
+            <div class="flex items-center justify-between text-on-surface-variant">
+              <span id="xp-current-rank" class="font-label text-label-sm">Current: Highway Captain</span>
+              <span id="xp-remaining" class="font-label text-label-sm tabular-nums">720 XP to Expressway Legend</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 5 Cols: Active Pass Card (Tarmac) -->
+        <article class="lg:col-span-5 bg-tarmac text-on-tarmac rounded-xl p-gutter-lg md:p-gutter-xl flex flex-col justify-between gap-gutter-lg border border-surface-container-high h-full">
+          <header class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm uppercase tracking-wider text-milestone-yellow">Active Pass</span>
+              <h2 id="dash-pass-name" class="font-headline text-headline-lg text-on-tarmac">Rider Club</h2>
+            </div>
+            <span id="dash-pass-status" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">verified</span>
+              <span>Active</span>
+            </span>
+          </header>
+
+          <div class="py-gutter-md border-y-2 border-dashed border-milestone-yellow grid grid-cols-2 gap-gutter-md">
+            <div>
+              <p class="font-label text-label-sm text-outline uppercase tracking-wider">Pass ID</p>
+              <p id="dash-pass-id" class="font-mono text-mono-md text-on-tarmac mt-gutter-xs tabular-nums">PSP-IN-8842</p>
+            </div>
+            <div>
+              <p class="font-label text-label-sm text-outline uppercase tracking-wider">Valid Thru</p>
+              <p id="dash-pass-valid" class="font-mono text-mono-md text-on-tarmac mt-gutter-xs tabular-nums">31 Mar 2027</p>
+            </div>
+            <div>
+              <p class="font-label text-label-sm text-outline uppercase tracking-wider">Partner Hubs</p>
+              <p class="font-mono text-mono-md text-milestone-yellow mt-gutter-xs tabular-nums">28 Verified • 6 Routes</p>
+            </div>
+            <div>
+              <p class="font-label text-label-sm text-outline uppercase tracking-wider">Saved This Season</p>
+              <p id="dash-pass-saved" class="font-mono text-mono-md text-on-tarmac mt-gutter-xs tabular-nums">₹3,840</p>
+            </div>
+          </div>
+
+          <footer class="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <a href="planner.html" class="font-body text-body-md text-milestone-yellow hover:underline inline-flex items-center gap-1">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">map</span>
+              <span>Plan a new trip →</span>
+            </a>
+            <a href="perks.html#station-qr" aria-label="Show Pit Stop Pass QR code" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-milestone-yellow text-on-milestone-yellow font-label text-label-lg hover:bg-surface-container transition-colors duration-state-change ease-state-change cursor-pointer">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">qr_code_2</span>
+              <span>Pass QR</span>
+            </a>
+          </footer>
+        </article>
+      </section>
+
+      <!-- Road-line Divider -->
+      <div class="border-t-2 border-dashed border-milestone-yellow" aria-hidden="true"></div>
+
+      <!-- Night Driving Alert if Active Trip Triggers One -->
+      <div id="dash-night-alert" hidden role="alert" class="bg-error-container border-l-4 border-brake-red text-on-error-container rounded-lg p-gutter-md flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-title-lg text-brake-red shrink-0" aria-hidden="true">warning</span>
+        <p id="dash-night-alert-text" class="font-body text-body-md text-on-surface"></p>
+      </div>
+
+      <!-- Bottom Band: Active Trip Card + Live Route Mini-Map + Stop Check-ins -->
+      <section aria-label="Upcoming Trip and Next Pit Stops" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- Left 5 Cols: Active Trip Card & Mini Live Map -->
+        <article class="lg:col-span-5 bg-surface-container text-on-surface rounded-xl border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="w-9 h-9 rounded bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">route</span>
+              </span>
+              <div>
+                <p class="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">Active Planned Trip</p>
+                <h2 id="dash-trip-title" class="font-headline text-headline-md text-on-surface">Mumbai → Mahabaleshwar</h2>
+              </div>
+            </div>
+            <span id="dash-trip-highway" class="font-mono text-mono-md px-gutter-sm py-gutter-xs rounded bg-surface-container-low text-on-surface shrink-0">NH48</span>
+          </header>
+
+          <p id="dash-trip-summary" class="font-body text-body-md text-on-surface-variant">
+            Via Mumbai–Pune Expressway, Khopoli exit, and Pasarni Ghat.
+          </p>
+
+          <!-- Live Leaflet Route Preview -->
+          <div id="dash-mini-map" class="w-full h-52 rounded-lg border border-outline-variant overflow-hidden bg-surface-container-low"></div>
+
+          <!-- Key Trip Metrics Grid -->
+          <div class="grid grid-cols-3 gap-gutter-sm pt-gutter-sm border-t-2 border-dashed border-milestone-yellow">
+            <div class="bg-surface rounded-md p-gutter-sm">
+              <span class="font-label text-label-sm uppercase text-on-surface-variant block">Distance</span>
+              <p id="dash-trip-km" class="font-headline text-headline-md text-on-surface tabular-nums">263 km</p>
+            </div>
+            <div class="bg-surface rounded-md p-gutter-sm">
+              <span class="font-label text-label-sm uppercase text-on-surface-variant block">Leave</span>
+              <p id="dash-trip-leave" class="font-headline text-headline-md text-on-surface tabular-nums">05:30</p>
+            </div>
+            <div class="bg-surface rounded-md p-gutter-sm">
+              <span class="font-label text-label-sm uppercase text-on-surface-variant block">Arrival</span>
+              <p id="dash-trip-arrival" class="font-headline text-headline-md text-on-surface tabular-nums">11:25</p>
+            </div>
+          </div>
+
+          <footer class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs">
+            <a href="planner.html" class="inline-flex items-center gap-1 px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface text-on-surface font-label text-label-sm hover:border-tarmac transition-colors">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">edit_road</span>
+              <span>Edit in Planner</span>
+            </a>
+            <button id="complete-trip-btn" type="button" class="inline-flex items-center gap-1 px-gutter-md py-gutter-sm rounded bg-tarmac text-milestone-yellow font-label text-label-sm hover:bg-highway-green hover:text-white transition-colors cursor-pointer">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">flag_circle</span>
+              <span id="complete-trip-label">Complete &amp; Log Trip</span>
+            </button>
+          </footer>
+        </article>
+
+        <!-- Right 7 Cols: Pit Stops List with Persistent Check-in -->
+        <div class="lg:col-span-7 bg-surface-container rounded-xl border border-outline-variant p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
+          <header class="flex flex-wrap items-center justify-between gap-gutter-sm pb-gutter-md border-b-2 border-dashed border-milestone-yellow">
+            <div>
+              <p class="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">Live Route Checkpoints</p>
+              <h2 id="dash-stops-heading" class="font-headline text-headline-lg text-on-surface">Planned Pit Stops</h2>
+            </div>
+            <span id="dash-perks-pill" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">local_gas_station</span>
+              <span id="dash-perks-pill-text">Pass Perks Unlocked</span>
+            </span>
+          </header>
+
+          <ol id="dash-stops-list" class="flex flex-col gap-gutter-sm"></ol>
+        </div>
+
+      </section>
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script>
+    (function () {
+      const STORE = window.PSP_STORE;
+      let state = STORE.loadState();
+      let miniMap = null;
+      let miniLayer = null;
+
+      function initMiniMap() {
+        if (typeof L === 'undefined') return;
+        miniMap = L.map('dash-mini-map', { zoomControl: false, attributionControl: false }).setView([18.5, 73.3], 7);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 17 }).addTo(miniMap);
+        miniLayer = L.layerGroup().addTo(miniMap);
+      }
+
+      function renderMiniMap(trip) {
+        if (!miniMap || !miniLayer || !trip) return;
+        miniLayer.clearLayers();
+        const coords = trip.routeCoords && trip.routeCoords.length >= 2
+          ? trip.routeCoords
+          : [
+              [trip.origin.lat, trip.origin.lng],
+              ...(trip.stops || []).map((s) => [s.lat, s.lng]),
+              [trip.dest.lat, trip.dest.lng],
+            ];
+        L.polyline(coords, { color: '#1B1F24', weight: 6 }).addTo(miniLayer);
+        const line = L.polyline(coords, { color: '#FFC21A', weight: 3 }).addTo(miniLayer);
+
+        (trip.stops || []).forEach((s, idx) => {
+          const checked = (trip.checkedStopIds || []).includes(s.id);
+          const bg = checked ? '#0E7C52' : '#FFC21A';
+          const fg = checked ? '#FFFFFF' : '#1B1F24';
+          const icon = L.divIcon({
+            className: 'psp-map-pin',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12],
+            html: `<div style="width:24px;height:24px;border-radius:9999px;background:${bg};color:${fg};border:2px solid #1B1F24;display:flex;align-items:center;justify-content:center;font-family:JetBrains Mono,monospace;font-weight:700;font-size:10px;">${idx + 1}</div>`,
+          });
+          L.marker([s.lat, s.lng], { icon }).bindPopup(`<strong>${s.name}</strong><br>KM ${s.kmFromStart} • ETA ${s.eta || ''}`).addTo(miniLayer);
+        });
+
+        miniMap.fitBounds(line.getBounds(), { padding: [22, 22] });
+      }
+
+      function renderDashboard() {
+        state = STORE.loadState();
+        renderSidebar('dashboard', state.rider);
+
+        const rank = STORE.getRankInfo(state.rider.xp);
+        const tier = STORE.getActivePassTier(state);
+        const trip = state.activeTrip;
+        const firstName = (state.rider.name || 'Aarav').split(' ')[0];
+
+        // Greeting & Rank
+        document.getElementById('rank-badge-text').textContent = `${rank.title} • Tier ${rank.tier}`;
+        document.getElementById('rider-overview-heading').textContent =
+          `${firstName}, ready for ${trip ? trip.destName : 'your next run'}?`;
+        document.getElementById('xp-subtext').innerHTML =
+          rank.remaining > 0
+            ? `${rank.remaining.toLocaleString('en-IN')} XP away from <strong class="text-on-surface font-semibold">${rank.next}</strong>. Check in at pit stops along your route to level up.`
+            : `Top tier unlocked! Keep logging highway runs and collecting perks.`;
+
+        document.getElementById('xp-counter').textContent =
+          `${state.rider.xp.toLocaleString('en-IN')} / ${rank.max.toLocaleString('en-IN')} XP`;
+        document.getElementById('xp-bar').style.width = rank.pct.toFixed(1) + '%';
+        document.getElementById('xp-progressbar').setAttribute('aria-valuenow', String(Math.round(rank.pct)));
+        document.getElementById('xp-current-rank').textContent = `Current: ${rank.title}`;
+        document.getElementById('xp-remaining').textContent =
+          rank.remaining === 0 ? 'Max rank reached!' : `${rank.remaining.toLocaleString('en-IN')} XP to ${rank.next}`;
+
+        // Active Pass
+        document.getElementById('dash-pass-name').textContent = tier.name;
+        document.getElementById('dash-pass-id').textContent = state.pass.passId;
+        document.getElementById('dash-pass-valid').textContent = state.pass.validThru;
+        document.getElementById('dash-pass-saved').textContent = `₹${(state.pass.savedSeasonRs || 0).toLocaleString('en-IN')}`;
+
+        const statusBadge = document.getElementById('dash-pass-status');
+        if (tier.id === 'none') {
+          statusBadge.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-error-container text-brake-red font-label text-label-sm shrink-0';
+          statusBadge.innerHTML = '<span class="material-symbols-outlined text-body-md">info</span><span>No Pass</span>';
+        } else {
+          statusBadge.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0';
+          statusBadge.innerHTML = `<span class="material-symbols-outlined text-body-md">verified</span><span>${tier.xpMultiplier > 1 ? 'Active • 2× XP' : 'Active'}</span>`;
+        }
+
+        // Trip details
+        if (trip) {
+          document.getElementById('dash-trip-title').textContent = `${trip.originName} → ${trip.destName}`;
+          document.getElementById('dash-trip-highway').textContent = trip.highway || 'NH';
+          document.getElementById('dash-trip-summary').textContent = trip.summary || '';
+          document.getElementById('dash-trip-km').textContent = `${trip.distanceKm} km`;
+          document.getElementById('dash-trip-leave').textContent = trip.leaveTime || '05:30';
+          document.getElementById('dash-trip-arrival').textContent = trip.arrivalTime || '--:--';
+          document.getElementById('dash-stops-heading').textContent = `Next ${trip.stops.length} Pit Stops`;
+
+          const nightBanner = document.getElementById('dash-night-alert');
+          if (trip.nightWarning) {
+            document.getElementById('dash-night-alert-text').textContent = trip.nightWarning;
+            nightBanner.hidden = false;
+          } else {
+            nightBanner.hidden = true;
+          }
+
+          const mult = tier.xpMultiplier || 1;
+          document.getElementById('dash-perks-pill-text').textContent =
+            tier.id === 'none' ? 'Activate Pass for Perks' : mult > 1 ? 'Pass Active • 2× XP' : 'Pass Perks Unlocked';
+
+          // Render stops list
+          const listEl = document.getElementById('dash-stops-list');
+          const checkedSet = new Set(trip.checkedStopIds || []);
+          listEl.innerHTML = (trip.stops || [])
+            .map((stop, idx) => {
+              const isChecked = checkedSet.has(stop.id);
+              const xpGain = (stop.xp || 100) * mult;
+              const connector =
+                idx < trip.stops.length - 1
+                  ? '<div class="ml-5 h-3 border-l-2 border-dashed border-milestone-yellow" aria-hidden="true"></div>'
+                  : '';
+
+              return `
+                <li class="bg-surface rounded-lg border ${isChecked ? 'border-highway-green/50 bg-success-container/20' : 'border-outline-variant'} p-gutter-md md:p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+                  <div class="flex items-start gap-gutter-md">
+                    <div class="w-10 h-10 rounded-full ${isChecked ? 'bg-highway-green text-white' : 'bg-tarmac text-milestone-yellow'} flex items-center justify-center font-mono text-mono-md shrink-0 tabular-nums" aria-hidden="true">
+                      ${String(idx + 1).padStart(2, '0')}
+                    </div>
+                    <div class="flex flex-col gap-gutter-xs">
+                      <div class="flex flex-wrap items-center gap-gutter-sm">
+                        <h3 class="font-headline text-title-lg text-on-surface">${stop.name}</h3>
+                        <span class="font-mono text-mono-md text-on-surface-variant tabular-nums">KM ${stop.kmFromStart}${stop.eta ? ` • ETA ${stop.eta}` : ''} • +${xpGain} XP</span>
+                      </div>
+                      <p class="font-body text-body-md text-on-surface-variant flex items-center gap-gutter-xs">
+                        <span class="material-symbols-outlined text-body-md text-highway-green" aria-hidden="true">redeem</span>
+                        <span>Perk: ${stop.perkTitle} <strong class="text-highway-green">(Save ₹${stop.perkValue})</strong></span>
+                      </p>
+                    </div>
+                  </div>
+                  <button type="button" data-checkin-id="${stop.id}" ${isChecked ? 'disabled' : ''} class="${
+                    isChecked
+                      ? 'inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-success-container text-on-success-container font-label text-label-lg cursor-default shrink-0'
+                      : 'inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-milestone-yellow text-on-milestone-yellow font-label text-label-lg hover:bg-tarmac hover:text-on-tarmac transition-colors duration-state-change cursor-pointer shrink-0'
+                  }">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">${isChecked ? 'verified' : 'check_circle'}</span>
+                    <span>${isChecked ? 'Checked in' : 'Check in'}</span>
+                  </button>
+                </li>
+                ${connector}
+              `;
+            })
+            .join('');
+
+          listEl.querySelectorAll('button[data-checkin-id]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const res = STORE.checkInStop(btn.dataset.checkinId);
+              if (res.ok) {
+                renderDashboard();
+              }
+            });
+          });
+
+          renderMiniMap(trip);
+        }
+      }
+
+      document.getElementById('complete-trip-btn').addEventListener('click', () => {
+        const res = STORE.completeActiveTrip();
+        if (res.ok) {
+          const lbl = document.getElementById('complete-trip-label');
+          lbl.textContent = 'Logged to Trip History!';
+          setTimeout(() => {
+            window.location.href = 'trip-history.html';
+          }, 550);
+        }
+      });
+
+      initMiniMap();
+      renderDashboard();
+    })();
+  </script>
+</body></html>

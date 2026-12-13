@@ -1,0 +1,257 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trip History — Pit Stop Pass</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="js/config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col lg:flex-row bg-surface text-on-surface">
+
+    <!-- Shared Dark Tarmac Sidebar -->
+    <aside id="app-sidebar"></aside>
+
+    <!-- Main Trip History Content -->
+    <main class="flex-1 min-w-0 max-w-[1280px] w-full mx-auto px-gutter-md md:px-page-margin py-gutter-xl flex flex-col gap-gutter-xl">
+
+      <!-- Page Title & Season Totals -->
+      <section aria-labelledby="trip-history-heading" class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-lg pb-gutter-lg border-b-2 border-dashed border-milestone-yellow">
+        <div class="flex flex-col gap-gutter-xs">
+          <span id="history-subtitle" class="font-mono text-mono-md text-on-surface-variant uppercase tracking-wider">2026 Riding Log • 7 Completed Runs</span>
+          <h1 id="trip-history-heading" class="font-display text-display-lg-mobile md:text-display-lg text-on-surface uppercase">
+            Trip History
+          </h1>
+          <p class="font-body text-body-lg text-on-surface-variant max-w-prose text-pretty">
+            Logged highway runs, verified pit stop check-ins, and total XP earned across India.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-gutter-sm shrink-0">
+          <div class="bg-surface-container rounded-lg border border-outline-variant px-gutter-md py-gutter-md">
+            <span class="font-label text-label-sm uppercase tracking-wider text-on-surface-variant block">Total Distance</span>
+            <span id="hist-total-km" class="font-headline text-headline-md text-on-surface tabular-nums">1,294 km</span>
+          </div>
+          <div class="bg-surface-container rounded-lg border border-outline-variant px-gutter-md py-gutter-md">
+            <span class="font-label text-label-sm uppercase tracking-wider text-on-surface-variant block">Stops Visited</span>
+            <span id="hist-total-stops" class="font-headline text-headline-md text-on-surface tabular-nums">27</span>
+          </div>
+          <div class="bg-tarmac text-on-tarmac rounded-lg px-gutter-md py-gutter-md">
+            <span class="font-label text-label-sm uppercase tracking-wider text-milestone-yellow block">Season XP</span>
+            <span id="hist-total-xp" class="font-headline text-headline-md text-on-tarmac tabular-nums">4,280 XP</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Filter & Actions Bar -->
+      <section aria-label="Filter trips" class="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex flex-wrap items-center gap-gutter-sm flex-1 min-w-[240px]">
+          <div class="relative flex-1 max-w-sm">
+            <span class="material-symbols-outlined text-title-md text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true">search</span>
+            <input id="history-search" type="search" placeholder="Search route or highway (e.g. NH48, Goa)..." class="w-full pl-10 pr-3 py-2 rounded border border-outline bg-surface-container text-on-surface font-body text-body-md focus:border-tarmac focus:ring-milestone-yellow">
+          </div>
+          <select id="history-mood-filter" aria-label="Filter by trip mood" class="px-3 py-2 rounded border border-outline bg-surface-container text-on-surface font-body text-body-md focus:border-tarmac focus:ring-milestone-yellow">
+            <option value="all">All Moods</option>
+            <option value="foodie">Foodie Run</option>
+            <option value="night">Night Rider</option>
+            <option value="scenic">Scenic Cruise</option>
+            <option value="game">Game On</option>
+          </select>
+          <select id="history-status-filter" aria-label="Filter by trip status" class="px-3 py-2 rounded border border-outline bg-surface-container text-on-surface font-body text-body-md focus:border-tarmac focus:ring-milestone-yellow">
+            <option value="all">All Statuses</option>
+            <option value="saved">Saved / Planned</option>
+            <option value="completed">Completed</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <a href="planner.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded bg-milestone-yellow text-on-milestone-yellow font-label text-label-lg hover:bg-tarmac hover:text-on-tarmac transition-colors">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">add_road</span>
+            <span>Plan New Trip</span>
+          </a>
+          <button id="reset-demo-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded border border-outline-variant bg-surface-container text-on-surface-variant font-label text-label-sm hover:border-tarmac hover:text-on-surface transition-colors cursor-pointer">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">restart_alt</span>
+            <span>Reset Demo</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Trip History Table -->
+      <section aria-label="Completed road trips">
+        <div class="w-full bg-surface-container rounded-xl border border-outline-variant overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-surface-container-low border-b-2 border-dashed border-milestone-yellow">
+                <tr>
+                  <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-sm uppercase tracking-wider text-on-surface-variant">Route</th>
+                  <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-sm uppercase tracking-wider text-on-surface-variant">Date</th>
+                  <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-sm uppercase tracking-wider text-on-surface-variant text-right">km</th>
+                  <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-sm uppercase tracking-wider text-on-surface-variant text-right">Stops</th>
+                  <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-sm uppercase tracking-wider text-on-surface-variant text-right">XP Earned</th>
+                  <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-sm uppercase tracking-wider text-on-surface-variant text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="history-tbody" class="divide-y divide-outline-variant"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script>
+    (function () {
+      const STORE = window.PSP_STORE;
+      const searchEl = document.getElementById('history-search');
+      const moodEl = document.getElementById('history-mood-filter');
+      const statusEl = document.getElementById('history-status-filter');
+
+      function renderHistory() {
+        const state = STORE.loadState();
+        renderSidebar('history', state.rider);
+
+        const trips = state.trips || [];
+        const completedTrips = trips.filter((t) => (t.status || 'Completed') === 'Completed');
+        const savedCount = trips.length - completedTrips.length;
+        const totalKm = completedTrips.reduce((acc, t) => acc + (Number(t.km) || 0), 0);
+        const totalStops = completedTrips.reduce((acc, t) => acc + (Number(t.stopsVisited) || 0), 0);
+
+        document.getElementById('history-subtitle').textContent =
+          `2026 Riding Log • ${completedTrips.length} Completed${savedCount > 0 ? ` • ${savedCount} Saved` : ''}`;
+        document.getElementById('hist-total-km').textContent = `${totalKm.toLocaleString('en-IN')} km`;
+        document.getElementById('hist-total-stops').textContent = String(totalStops);
+        document.getElementById('hist-total-xp').textContent = `${state.rider.xp.toLocaleString('en-IN')} XP`;
+
+        const q = (searchEl.value || '').trim().toLowerCase();
+        const mood = moodEl.value;
+        const statusFilter = statusEl.value;
+        const filtered = trips.filter((t) => {
+          const st = (t.status || 'Completed').toLowerCase();
+          const matchText =
+            !q ||
+            (t.route || '').toLowerCase().includes(q) ||
+            (t.highway || '').toLowerCase().includes(q);
+          const matchMood = mood === 'all' || t.mood === mood;
+          const matchStatus =
+            statusFilter === 'all' ||
+            (statusFilter === 'completed' && st === 'completed') ||
+            (statusFilter === 'saved' && st !== 'completed');
+          return matchText && matchMood && matchStatus;
+        });
+
+        const tbody = document.getElementById('history-tbody');
+        if (!filtered.length) {
+          const rawQ = (searchEl.value || '').trim();
+          const planHint = rawQ
+            ? `<a href="planner.html" class="inline-flex items-center gap-1 mt-2 px-3 py-1.5 rounded bg-milestone-yellow text-on-milestone-yellow font-label text-label-sm">Plan &amp; Save "${rawQ}" in Trip Planner →</a>`
+            : `<a href="planner.html" class="text-tarmac underline font-semibold">Plan a new highway run →</a>`;
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="6" class="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-on-surface-variant">
+                <div>No trips match your filter.</div>
+                ${planHint}
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = filtered
+          .map((t) => {
+            const parts = (t.route || '').split('→').map((s) => s.trim());
+            const origin = t.originName || parts[0] || '';
+            const dest = t.destName || parts[1] || '';
+            const replanUrl = origin && dest
+              ? `planner.html?origin=${encodeURIComponent(origin)}&dest=${encodeURIComponent(dest)}`
+              : 'planner.html';
+            const status = t.status || 'Completed';
+            const isCompleted = status === 'Completed';
+            const statusPill = isCompleted
+              ? '<span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-success-container text-on-success-container">Completed</span>'
+              : `<span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-milestone-yellow text-on-milestone-yellow">${status}</span>`;
+
+            return `
+              <tr class="hover:bg-surface transition-colors duration-state-change ease-state-change">
+                <td class="px-gutter-lg py-gutter-md">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-title text-title-md text-on-surface">${t.route}</span>
+                    ${statusPill}
+                  </div>
+                  <div class="font-mono text-xs text-on-surface-variant">${t.highway || 'NH'} • ${t.vehicleName || 'Motorcycle'}${t.fuelCostRs ? ` • ~₹${t.fuelCostRs} fuel` : ''}</div>
+                </td>
+                <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface-variant tabular-nums">${t.date}</td>
+                <td class="px-gutter-lg py-gutter-md font-mono text-mono-md text-on-surface text-right tabular-nums">${t.km} km</td>
+                <td class="px-gutter-lg py-gutter-md font-mono text-mono-md text-on-surface text-right tabular-nums">${t.stopsVisited}</td>
+                <td class="px-gutter-lg py-gutter-md font-mono text-mono-md text-on-surface text-right tabular-nums">
+                  <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-primary-container text-on-primary-container">+${t.xpEarned} XP</span>
+                </td>
+                <td class="px-gutter-lg py-gutter-md text-right">
+                  <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                    ${
+                      !isCompleted
+                        ? `<button type="button" data-complete-id="${t.id}" class="inline-flex items-center gap-1 px-2 py-1 rounded bg-highway-green text-white font-label text-xs hover:opacity-90 cursor-pointer" title="Mark Completed">Done</button>`
+                        : ''
+                    }
+                    ${
+                      t.origin && t.dest
+                        ? `<button type="button" data-load-id="${t.id}" class="inline-flex items-center gap-1 px-2 py-1 rounded bg-tarmac text-milestone-yellow font-label text-xs hover:opacity-90 cursor-pointer" title="Load on Dashboard">Start</button>`
+                        : ''
+                    }
+                    <a href="${replanUrl}" class="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline-variant bg-surface text-on-surface font-label text-xs hover:bg-milestone-yellow transition-colors">
+                      <span>Re-plan</span>
+                    </a>
+                    <button type="button" data-delete-id="${t.id}" aria-label="Delete ${t.route}" class="inline-flex items-center p-1 rounded border border-outline-variant bg-surface text-on-surface-variant hover:text-brake-red hover:border-brake-red transition-colors cursor-pointer" title="Delete trip">
+                      <span class="material-symbols-outlined text-sm" aria-hidden="true">delete</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+
+        tbody.querySelectorAll('button[data-complete-id]').forEach((b) => {
+          b.addEventListener('click', () => {
+            STORE.markTripCompleted(b.dataset.completeId);
+            renderHistory();
+          });
+        });
+
+        tbody.querySelectorAll('button[data-load-id]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const res = STORE.loadHistoryTripAsActive(b.dataset.loadId);
+            if (res.ok) window.location.href = 'dashboard.html';
+          });
+        });
+
+        tbody.querySelectorAll('button[data-delete-id]').forEach((b) => {
+          b.addEventListener('click', () => {
+            STORE.deleteTrip(b.dataset.deleteId);
+            renderHistory();
+          });
+        });
+      }
+
+      searchEl.addEventListener('input', renderHistory);
+      moodEl.addEventListener('change', renderHistory);
+      statusEl.addEventListener('change', renderHistory);
+      document.getElementById('reset-demo-btn').addEventListener('click', () => {
+        STORE.resetDemoState();
+        renderHistory();
+      });
+
+      renderHistory();
+    })();
+  </script>
+</body></html>

@@ -1,0 +1,1047 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trip Planner &amp; Live Road Map — Pit Stop Pass</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="js/config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .leaflet-container { font-family: "Instrument Sans", sans-serif; z-index: 1; }
+    .psp-map-pin {
+      background: transparent;
+      border: none;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col lg:flex-row bg-surface text-on-surface">
+
+    <!-- Shared Dark Tarmac Sidebar -->
+    <aside id="app-sidebar"></aside>
+
+    <!-- Main Trip Planner Content -->
+    <main class="flex-1 min-w-0 max-w-[1280px] w-full mx-auto px-gutter-md md:px-page-margin py-gutter-xl flex flex-col gap-gutter-lg">
+
+      <!-- Page Header -->
+      <header class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md pb-gutter-md border-b-2 border-dashed border-milestone-yellow">
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-mono text-mono-md text-on-surface-variant uppercase tracking-wider">Live Highway Planner • Any Route in India</span>
+          <h1 class="font-display text-display-lg-mobile md:text-display-lg text-on-surface uppercase tracking-tight">
+            Plan the Ride. Pocket the Perks.
+          </h1>
+          <p class="font-body text-body-lg text-on-surface-variant max-w-prose">
+            Pick a signature corridor or enter any two Indian towns for live road routing, timed pit-stop ETAs, fuel math, and honest pass savings.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-gutter-sm shrink-0">
+          <button id="save-history-btn" type="button" disabled class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-tarmac text-milestone-yellow font-label text-label-lg hover:bg-surface-container-high transition-colors duration-state-change cursor-pointer shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">bookmark_add</span>
+            <span id="save-history-label">Save to Trip History</span>
+          </button>
+          <button id="save-active-trip-btn" type="button" disabled class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-milestone-yellow text-on-milestone-yellow font-label text-label-lg hover:bg-tarmac hover:text-on-tarmac transition-colors duration-state-change cursor-pointer shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">play_arrow</span>
+            <span id="save-active-trip-label">Set as Active Trip</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Route Error Banner -->
+      <div id="planner-error-banner" hidden role="alert" class="bg-error-container border-l-4 border-brake-red text-on-error-container rounded-lg p-gutter-md flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-title-md text-brake-red shrink-0" aria-hidden="true">error</span>
+          <p id="planner-error-text" class="font-body text-body-md text-on-surface"></p>
+        </div>
+      </div>
+
+      <!-- 6 Signature Route Quick-Picks -->
+      <section aria-label="Curated highway routes" class="flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <span class="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">6 First-Release Corridors (28 Verified Partner Stops)</span>
+          <span id="route-source-badge" class="font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low text-on-surface-variant">Ready</span>
+        </div>
+        <div id="curated-routes-bar" class="flex flex-wrap gap-gutter-sm"></div>
+      </section>
+
+      <!-- Planner Form Card -->
+      <section aria-label="Trip inputs" class="bg-surface-container rounded-xl border border-outline-variant p-gutter-lg flex flex-col gap-gutter-lg">
+
+        <!-- Origin / Destination / Departure Row -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-end">
+          <!-- Origin -->
+          <div class="md:col-span-4 relative">
+            <label for="origin-input" class="block font-label text-label-sm uppercase tracking-wider text-on-surface-variant mb-gutter-xs">Start City / Town</label>
+            <div class="relative">
+              <span class="material-symbols-outlined text-title-md text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true">trip_origin</span>
+              <input id="origin-input" type="text" autocomplete="off" placeholder="e.g. Mumbai, Pune, Kochi..." class="w-full pl-10 pr-3 py-2.5 rounded border border-outline bg-surface text-on-surface font-body text-body-md focus:border-tarmac focus:ring-milestone-yellow">
+            </div>
+            <div id="origin-suggestions" hidden class="absolute left-0 right-0 top-full mt-1 bg-surface-container border border-outline-variant rounded-lg shadow-lg z-30 max-h-60 overflow-y-auto"></div>
+          </div>
+
+          <!-- Swap Button -->
+          <div class="md:col-span-1 flex justify-center">
+            <button id="swap-places-btn" type="button" title="Swap origin and destination" aria-label="Swap origin and destination" class="w-10 h-10 rounded-full border border-outline-variant bg-surface hover:bg-milestone-yellow hover:text-on-milestone-yellow flex items-center justify-center transition-colors cursor-pointer">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">swap_horiz</span>
+            </button>
+          </div>
+
+          <!-- Destination -->
+          <div class="md:col-span-4 relative">
+            <label for="dest-input" class="block font-label text-label-sm uppercase tracking-wider text-on-surface-variant mb-gutter-xs">Destination</label>
+            <div class="relative">
+              <span class="material-symbols-outlined text-title-md text-brake-red absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true">flag</span>
+              <input id="dest-input" type="text" autocomplete="off" placeholder="e.g. Goa, Manali, Udaipur..." class="w-full pl-10 pr-3 py-2.5 rounded border border-outline bg-surface text-on-surface font-body text-body-md focus:border-tarmac focus:ring-milestone-yellow">
+            </div>
+            <div id="dest-suggestions" hidden class="absolute left-0 right-0 top-full mt-1 bg-surface-container border border-outline-variant rounded-lg shadow-lg z-30 max-h-60 overflow-y-auto"></div>
+          </div>
+
+          <!-- Departure Time + Plan Button -->
+          <div class="md:col-span-3 flex items-end gap-gutter-sm">
+            <div class="flex-1">
+              <label for="leave-time-input" class="block font-label text-label-sm uppercase tracking-wider text-on-surface-variant mb-gutter-xs">Rollout Time</label>
+              <input id="leave-time-input" type="time" value="05:30" class="w-full px-3 py-2.5 rounded border border-outline bg-surface text-on-surface font-mono text-mono-md focus:border-tarmac focus:ring-milestone-yellow">
+            </div>
+            <button id="plan-route-btn" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-2.5 rounded bg-tarmac text-milestone-yellow font-label text-label-lg hover:bg-surface-container-high transition-colors cursor-pointer shrink-0">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">directions</span>
+              <span>Route</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Vehicle & Fuel Settings + Mood Selector -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg pt-gutter-md border-t border-outline-variant">
+          <!-- Vehicle Selector -->
+          <div class="lg:col-span-7 flex flex-col gap-gutter-sm">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <span class="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">1. Pick Your Ride</span>
+              <div class="flex items-center gap-gutter-md text-xs font-mono text-on-surface-variant">
+                <label class="inline-flex items-center gap-1">
+                  <span>Mileage:</span>
+                  <input id="mileage-input" type="number" step="0.5" min="1" max="150" value="30" class="w-16 px-2 py-1 rounded border border-outline bg-surface text-on-surface font-mono text-xs">
+                  <span id="mileage-unit">km/L</span>
+                </label>
+                <label class="inline-flex items-center gap-1">
+                  <span id="fuel-price-label">Fuel ₹:</span>
+                  <input id="fuel-price-input" type="number" step="1" min="1" max="300" value="104" class="w-16 px-2 py-1 rounded border border-outline bg-surface text-on-surface font-mono text-xs">
+                </label>
+              </div>
+            </div>
+            <div id="vehicle-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-gutter-sm"></div>
+          </div>
+
+          <!-- Mood Selector -->
+          <div class="lg:col-span-5 flex flex-col gap-gutter-sm">
+            <span class="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">2. Trip Mood (Shapes Stops &amp; Playlist)</span>
+            <div id="mood-grid" class="grid grid-cols-2 gap-gutter-sm"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Night Driving Warning Banner (Shown conditionally in Brake Red) -->
+      <div id="night-warning-banner" hidden role="alert" class="bg-error-container border-l-4 border-brake-red text-on-error-container rounded-lg p-gutter-md flex items-start gap-gutter-sm">
+        <span class="material-symbols-outlined text-title-lg text-brake-red shrink-0 mt-0.5" aria-hidden="true">warning</span>
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-lg uppercase tracking-wide text-brake-red">Night-Driving Advisory</span>
+          <p id="night-warning-text" class="font-body text-body-md text-on-surface"></p>
+        </div>
+      </div>
+
+      <!-- Summary KPI Strip -->
+      <section aria-label="Trip summary metrics" class="grid grid-cols-2 md:grid-cols-6 gap-gutter-sm">
+        <div class="bg-surface-container rounded-lg border border-outline-variant p-gutter-md">
+          <span class="font-label text-label-sm uppercase text-on-surface-variant block">Distance</span>
+          <span id="kpi-distance" class="font-headline text-headline-md text-on-surface tabular-nums">-- km</span>
+        </div>
+        <div class="bg-surface-container rounded-lg border border-outline-variant p-gutter-md">
+          <span class="font-label text-label-sm uppercase text-on-surface-variant block">Drive + Stops</span>
+          <span id="kpi-duration" class="font-headline text-headline-md text-on-surface tabular-nums">--</span>
+        </div>
+        <div class="bg-surface-container rounded-lg border border-outline-variant p-gutter-md">
+          <span class="font-label text-label-sm uppercase text-on-surface-variant block">Est. Arrival</span>
+          <span id="kpi-arrival" class="font-headline text-headline-md text-on-surface tabular-nums">--:--</span>
+        </div>
+        <div class="bg-surface-container rounded-lg border border-outline-variant p-gutter-md">
+          <span class="font-label text-label-sm uppercase text-on-surface-variant block">Est. Fuel Cost</span>
+          <span id="kpi-fuel" class="font-headline text-headline-md text-on-surface tabular-nums">₹--</span>
+        </div>
+        <div class="bg-success-container rounded-lg border border-highway-green/30 p-gutter-md">
+          <span class="font-label text-label-sm uppercase text-on-success-container block">Perks Value</span>
+          <span id="kpi-perks" class="font-headline text-headline-md text-highway-green tabular-nums">₹--</span>
+        </div>
+        <div class="bg-tarmac text-on-tarmac rounded-lg p-gutter-md">
+          <span class="font-label text-label-sm uppercase text-milestone-yellow block">Trip XP</span>
+          <span id="kpi-xp" class="font-headline text-headline-md text-on-tarmac tabular-nums">+-- XP</span>
+        </div>
+      </section>
+
+      <!-- Live Road Map + Timed Stop-by-Stop Itinerary -->
+      <section aria-label="Live map and timed itinerary" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- Left 7 Cols: Live Interactive Leaflet Road Map -->
+        <div class="lg:col-span-7 bg-surface-container rounded-xl border border-outline-variant overflow-hidden flex flex-col">
+          <header class="px-gutter-lg py-gutter-md border-b border-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm bg-surface-container">
+            <div>
+              <p class="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">Live Highway Map</p>
+              <h2 id="map-route-title" class="font-headline text-headline-md text-on-surface">Plan a route to see details</h2>
+            </div>
+            <div class="flex items-center gap-gutter-sm">
+              <span id="map-highway-pill" class="font-mono text-mono-md px-gutter-sm py-gutter-xs rounded bg-surface-container-low text-on-surface">--</span>
+              <button id="recenter-map-btn" type="button" class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded border border-outline-variant bg-surface text-on-surface font-label text-label-sm hover:bg-milestone-yellow transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">my_location</span>
+                <span>Fit Route</span>
+              </button>
+            </div>
+          </header>
+
+          <div id="live-map" class="w-full h-[420px] lg:h-[520px] bg-surface-container-low relative"></div>
+
+          <footer class="px-gutter-lg py-gutter-sm bg-surface border-t border-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm text-xs font-mono text-on-surface-variant">
+            <div class="flex items-center gap-gutter-md">
+              <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-highway-green inline-block"></span> Start</span>
+              <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-milestone-yellow border border-tarmac inline-block"></span> Pit Stop</span>
+              <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-brake-red inline-block"></span> Finish</span>
+            </div>
+            <span id="map-fuel-breakdown">--</span>
+          </footer>
+        </div>
+
+        <!-- Right 5 Cols: Timed Stop-by-Stop Itinerary -->
+        <div class="lg:col-span-5 bg-surface-container rounded-xl border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b-2 border-dashed border-milestone-yellow">
+            <div>
+              <p class="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">Stop-by-Stop Timing</p>
+              <h2 class="font-headline text-headline-md text-on-surface">Timed Pit Stops</h2>
+            </div>
+            <span id="stops-count-badge" class="font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-primary-container text-on-primary-container">0 Stops</span>
+          </header>
+
+          <p class="font-body text-body-md text-on-surface-variant">
+            Toggle stops on or off to adjust ETAs, fuel plan, and pass payback in real time.
+          </p>
+
+          <div id="itinerary-list" class="flex flex-col gap-gutter-sm max-h-[470px] overflow-y-auto pr-1">
+            <div class="p-gutter-md rounded-lg bg-surface text-on-surface-variant font-body text-body-md">Enter a start and destination, then click Route to build your itinerary.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Road-line Divider -->
+      <div class="border-t-2 border-dashed border-milestone-yellow" aria-hidden="true"></div>
+
+      <!-- Honest Pass Comparison + Drive-Matched Road Playlist -->
+      <section aria-label="Pass savings and road playlist" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- Left 7 Cols: Honest Pass Comparison Table -->
+        <div class="lg:col-span-7 bg-surface-container rounded-xl border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div>
+              <p class="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">Real Savings Before You Pay</p>
+              <h2 class="font-headline text-headline-lg text-on-surface">Does a Pass Pay Back Here?</h2>
+            </div>
+            <span id="current-pass-chip" class="font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-tarmac text-milestone-yellow">Active: --</span>
+          </header>
+
+          <div id="pass-verdict-box" class="rounded-lg p-gutter-md border font-body text-body-md"></div>
+
+          <div class="overflow-x-auto rounded-lg border border-outline-variant">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-surface-container-low border-b-2 border-dashed border-milestone-yellow">
+                <tr>
+                  <th class="px-gutter-md py-gutter-sm font-label text-label-sm uppercase text-on-surface-variant">Pass</th>
+                  <th class="px-gutter-md py-gutter-sm font-label text-label-sm uppercase text-on-surface-variant text-right">Price</th>
+                  <th class="px-gutter-md py-gutter-sm font-label text-label-sm uppercase text-on-surface-variant text-right">Trip Perks</th>
+                  <th class="px-gutter-md py-gutter-sm font-label text-label-sm uppercase text-on-surface-variant text-right">Net Today</th>
+                  <th class="px-gutter-md py-gutter-sm font-label text-label-sm uppercase text-on-surface-variant text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="pass-comparison-tbody" class="divide-y divide-outline-variant"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Right 5 Cols: Drive-Matched Road Playlist -->
+        <div class="lg:col-span-5 bg-tarmac text-on-tarmac rounded-xl border border-surface-container-high p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex items-start justify-between gap-gutter-sm pb-gutter-sm border-b-2 border-dashed border-milestone-yellow">
+            <div>
+              <span id="playlist-mood-label" class="font-label text-label-sm uppercase tracking-wider text-milestone-yellow">Road Playlist</span>
+              <h2 class="font-headline text-headline-md text-on-tarmac">Road Playlist</h2>
+            </div>
+            <span id="playlist-duration-chip" class="font-mono text-mono-md text-milestone-yellow tabular-nums">--</span>
+          </header>
+
+          <!-- Interactive Mini Synth Player -->
+          <div class="bg-surface-container-high rounded-lg p-gutter-md flex items-center justify-between gap-gutter-md">
+            <div class="min-w-0">
+              <p id="now-playing-title" class="font-title text-title-md text-on-tarmac truncate">Select a track to preview</p>
+              <p id="now-playing-artist" class="font-mono text-mono-md text-outline truncate">Sized to your drive time</p>
+            </div>
+            <button id="playlist-play-btn" type="button" aria-label="Play or pause road preview" class="w-11 h-11 rounded-full bg-milestone-yellow text-on-milestone-yellow flex items-center justify-center shrink-0 hover:bg-surface-container transition-colors cursor-pointer">
+              <span id="playlist-play-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">play_arrow</span>
+            </button>
+          </div>
+
+          <ol id="playlist-tracks" class="flex flex-col gap-gutter-xs max-h-[290px] overflow-y-auto pr-1"></ol>
+        </div>
+
+      </section>
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/routing.js"></script>
+  <script>
+    (function () {
+      const DATA = window.PSP_DATA;
+      const STORE = window.PSP_STORE;
+      const ROUTING = window.PSP_ROUTING;
+
+      let appState = STORE.loadState();
+      renderSidebar('planner', appState.rider);
+
+      // Planner state
+      let selectedVehicleId = 'bike-350';
+      let selectedMoodId = 'scenic';
+      let originPlace = null;
+      let destPlace = null;
+      let currentRouteData = null;
+      let discoveredStops = [];
+      let selectedStopIds = new Set();
+      let currentItinerary = null;
+      let matchedCuratedRoute = null;
+
+      // Leaflet map instances
+      let map = null;
+      let routeLayerGroup = null;
+
+      // Web Audio road-vibe synth player state
+      let audioCtx = null;
+      let audioTimer = null;
+      let playingTrackIndex = null;
+
+      // DOM elements
+      const originInput = document.getElementById('origin-input');
+      const destInput = document.getElementById('dest-input');
+      const originSug = document.getElementById('origin-suggestions');
+      const destSug = document.getElementById('dest-suggestions');
+      const leaveInput = document.getElementById('leave-time-input');
+      const mileageInput = document.getElementById('mileage-input');
+      const mileageUnit = document.getElementById('mileage-unit');
+      const fuelPriceInput = document.getElementById('fuel-price-input');
+      const fuelPriceLabel = document.getElementById('fuel-price-label');
+
+      function initMap() {
+        if (typeof L === 'undefined') {
+          document.getElementById('live-map').innerHTML =
+            '<div class="p-8 text-center font-body text-body-md text-on-surface-variant">Interactive map tiles require internet access, but route timing &amp; perks still calculate offline.</div>';
+          return;
+        }
+        map = L.map('live-map', { zoomControl: true }).setView([18.5, 73.3], 8);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 18,
+          attribution: '&copy; OpenStreetMap contributors',
+        }).addTo(map);
+        routeLayerGroup = L.layerGroup().addTo(map);
+      }
+
+      function getVehicle() {
+        return DATA.vehicles.find((v) => v.id === selectedVehicleId) || DATA.vehicles[0];
+      }
+
+      function syncVehicleDefaults() {
+        const v = getVehicle();
+        mileageInput.value = v.mileage;
+        mileageUnit.textContent = v.fuelUnit === 'kWh' ? 'km/kWh' : 'km/L';
+        fuelPriceInput.value = v.fuelPrice;
+        fuelPriceLabel.textContent = v.fuelUnit === 'kWh' ? 'Charge ₹/kWh:' : `${v.fuelLabel} ₹/L:`;
+      }
+
+      function renderCuratedRoutes() {
+        const bar = document.getElementById('curated-routes-bar');
+        bar.innerHTML = DATA.routes
+          .map((r) => {
+            const active = matchedCuratedRoute && matchedCuratedRoute.id === r.id;
+            const cls = active
+              ? 'px-gutter-md py-gutter-xs rounded-full bg-tarmac text-milestone-yellow font-label text-label-sm border border-tarmac cursor-pointer'
+              : 'px-gutter-md py-gutter-xs rounded-full bg-surface-container text-on-surface font-label text-label-sm border border-outline-variant hover:border-tarmac cursor-pointer transition-colors';
+            return `<button type="button" data-route-id="${r.id}" class="${cls}">${r.title} <span class="font-mono opacity-80">(${r.highway})</span></button>`;
+          })
+          .join('');
+
+        bar.querySelectorAll('button').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const r = DATA.routes.find((x) => x.id === btn.dataset.routeId);
+            if (!r) return;
+            originPlace = { name: r.originName, lat: r.origin.lat, lng: r.origin.lng };
+            destPlace = { name: r.destName, lat: r.dest.lat, lng: r.dest.lng };
+            originInput.value = r.originName;
+            destInput.value = r.destName;
+            leaveInput.value = r.defaultLeave || '05:30';
+            resetPlannerResults();
+            matchedCuratedRoute = r;
+            renderCuratedRoutes();
+          });
+        });
+      }
+
+      function renderVehicles() {
+        const grid = document.getElementById('vehicle-grid');
+        grid.innerHTML = DATA.vehicles
+          .map((v) => {
+            const active = v.id === selectedVehicleId;
+            const cls = active
+              ? 'p-gutter-sm rounded-lg border-2 border-tarmac bg-milestone-yellow/25 text-left flex flex-col gap-1 cursor-pointer'
+              : 'p-gutter-sm rounded-lg border border-outline-variant bg-surface hover:border-tarmac text-left flex flex-col gap-1 cursor-pointer transition-colors';
+            return `
+              <button type="button" data-vehicle-id="${v.id}" class="${cls}">
+                <span class="material-symbols-outlined text-title-md text-tarmac" aria-hidden="true">${v.icon}</span>
+                <span class="font-label text-label-sm text-on-surface leading-tight">${v.name}</span>
+                <span class="font-mono text-[11px] text-on-surface-variant">${v.mileage} km/${v.fuelUnit}</span>
+              </button>
+            `;
+          })
+          .join('');
+
+        grid.querySelectorAll('button').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedVehicleId = btn.dataset.vehicleId;
+            syncVehicleDefaults();
+            renderVehicles();
+            if (currentRouteData) refreshStopsAndItinerary();
+          });
+        });
+      }
+
+      function renderMoods() {
+        const grid = document.getElementById('mood-grid');
+        grid.innerHTML = DATA.moods
+          .map((m) => {
+            const active = m.id === selectedMoodId;
+            const cls = active
+              ? 'p-gutter-sm rounded-lg border-2 border-tarmac bg-tarmac text-on-tarmac text-left flex items-start gap-gutter-sm cursor-pointer'
+              : 'p-gutter-sm rounded-lg border border-outline-variant bg-surface hover:border-tarmac text-on-surface text-left flex items-start gap-gutter-sm cursor-pointer transition-colors';
+            const iconColor = active ? 'text-milestone-yellow' : 'text-on-surface-variant';
+            const subColor = active ? 'text-outline' : 'text-on-surface-variant';
+            return `
+              <button type="button" data-mood-id="${m.id}" class="${cls}">
+                <span class="material-symbols-outlined text-title-md ${iconColor} mt-0.5 shrink-0" aria-hidden="true">${m.icon}</span>
+                <div class="min-w-0">
+                  <div class="font-label text-label-sm leading-tight">${m.name}</div>
+                  <div class="text-[11px] ${subColor} leading-tight mt-0.5">${m.tagline}</div>
+                </div>
+              </button>
+            `;
+          })
+          .join('');
+
+        grid.querySelectorAll('button').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedMoodId = btn.dataset.moodId;
+            renderMoods();
+            if (currentRouteData) refreshStopsAndItinerary();
+          });
+        });
+      }
+
+      function setupAutocomplete(inputEl, sugEl, onPick) {
+        let debounce = null;
+        inputEl.addEventListener('input', () => {
+          clearTimeout(debounce);
+          const q = inputEl.value.trim();
+          if (q.length < 2) {
+            sugEl.hidden = true;
+            return;
+          }
+          debounce = setTimeout(async () => {
+            const results = await ROUTING.searchPlaces(q);
+            if (!results.length) {
+              sugEl.hidden = true;
+              return;
+            }
+            sugEl.innerHTML = results
+              .map(
+                (r, i) => `
+                <button type="button" data-idx="${i}" class="w-full text-left px-3 py-2 hover:bg-surface flex items-center justify-between gap-2 border-b border-outline-variant/50 last:border-b-0 cursor-pointer">
+                  <span class="font-body text-body-md text-on-surface truncate">${r.displayName}</span>
+                  <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-surface-container-low text-on-surface-variant shrink-0">${r.source === 'osm' ? 'Live OSM' : 'India Hub'}</span>
+                </button>
+              `
+              )
+              .join('');
+            sugEl.hidden = false;
+            sugEl.querySelectorAll('button').forEach((b) => {
+              b.addEventListener('click', () => {
+                const picked = results[parseInt(b.dataset.idx, 10)];
+                inputEl.value = picked.name;
+                sugEl.hidden = true;
+                onPick(picked);
+              });
+            });
+          }, 240);
+        });
+
+        document.addEventListener('click', (e) => {
+          if (!inputEl.contains(e.target) && !sugEl.contains(e.target)) {
+            sugEl.hidden = true;
+          }
+        });
+      }
+
+      setupAutocomplete(originInput, originSug, (p) => {
+        originPlace = p;
+      });
+      setupAutocomplete(destInput, destSug, (p) => {
+        destPlace = p;
+      });
+
+      originInput.addEventListener('input', () => {
+        originPlace = null;
+        resetPlannerResults();
+      });
+      destInput.addEventListener('input', () => {
+        destPlace = null;
+        resetPlannerResults();
+      });
+
+      [originInput, destInput].forEach((inp) => {
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            originSug.hidden = true;
+            destSug.hidden = true;
+          }
+        });
+      });
+
+      function findMatchingCuratedRoute(o, d) {
+        return DATA.routes.find((r) => {
+          const dOrig = ROUTING.haversineKm(o.lat, o.lng, r.origin.lat, r.origin.lng);
+          const dDest = ROUTING.haversineKm(d.lat, d.lng, r.dest.lat, r.dest.lng);
+          return dOrig < 35 && dDest < 35;
+        });
+      }
+
+      function showPlannerError(msg) {
+        const banner = document.getElementById('planner-error-banner');
+        const txt = document.getElementById('planner-error-text');
+        if (!msg) {
+          banner.hidden = true;
+          return;
+        }
+        txt.textContent = msg;
+        banner.hidden = false;
+      }
+
+      async function planCurrentTrip() {
+        showPlannerError('');
+        document.getElementById('save-history-label').textContent = 'Save to Trip History';
+        const origText = originInput.value.trim();
+        const destText = destInput.value.trim();
+        if (!origText || !destText) {
+          showPlannerError('Enter both a start city and destination before routing.');
+          return;
+        }
+
+        const badge = document.getElementById('route-source-badge');
+        badge.textContent = 'Routing via OSRM...';
+        badge.className = 'font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-primary-container text-on-primary-container';
+
+        // Resolve text inputs if user typed manually without clicking suggestion
+        if (!originPlace || origText.toLowerCase() !== originPlace.name.toLowerCase()) {
+          const resolved = await ROUTING.resolvePlace(origText);
+          if (!resolved) {
+            showPlannerError(`Could not find "${origText}" in India. Try adding the state name (e.g. "${origText}, Maharashtra").`);
+            badge.textContent = 'Location not found';
+            return;
+          }
+          originPlace = resolved;
+          originInput.value = resolved.name;
+        }
+        if (!destPlace || destText.toLowerCase() !== destPlace.name.toLowerCase()) {
+          const resolved = await ROUTING.resolvePlace(destText);
+          if (!resolved) {
+            showPlannerError(`Could not find "${destText}" in India. Try adding the state name (e.g. "${destText}, Himachal Pradesh").`);
+            badge.textContent = 'Location not found';
+            return;
+          }
+          destPlace = resolved;
+          destInput.value = resolved.name;
+        }
+
+        matchedCuratedRoute = findMatchingCuratedRoute(originPlace, destPlace) || null;
+        renderCuratedRoutes();
+
+        currentRouteData = await ROUTING.fetchRoadRoute(originPlace, destPlace);
+        if (matchedCuratedRoute && currentRouteData.source === 'estimated') {
+          currentRouteData.distanceKm = matchedCuratedRoute.approxKm;
+          currentRouteData.highwayLabel = matchedCuratedRoute.highway;
+        } else if (matchedCuratedRoute) {
+          currentRouteData.highwayLabel = matchedCuratedRoute.highway;
+        }
+
+        badge.textContent =
+          currentRouteData.source === 'osrm'
+            ? `Live Road Route • ${currentRouteData.highwayLabel}`
+            : `Estimated Corridor • ${currentRouteData.highwayLabel}`;
+        badge.className =
+          currentRouteData.source === 'osrm'
+            ? 'font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container'
+            : 'font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-primary-container text-on-primary-container';
+
+        await refreshStopsAndItinerary(true);
+        document.getElementById('save-history-btn').disabled = false;
+        document.getElementById('save-active-trip-btn').disabled = false;
+      }
+
+      function resetPlannerResults() {
+        currentRouteData = null;
+        discoveredStops = [];
+        selectedStopIds = new Set();
+        currentItinerary = null;
+        matchedCuratedRoute = null;
+        showPlannerError('');
+        document.getElementById('save-history-btn').disabled = true;
+        document.getElementById('save-active-trip-btn').disabled = true;
+        document.getElementById('save-history-label').textContent = 'Save to Trip History';
+        document.getElementById('save-active-trip-label').textContent = 'Set as Active Trip';
+        document.getElementById('route-source-badge').textContent = 'Ready';
+        document.getElementById('route-source-badge').className =
+          'font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low text-on-surface-variant';
+        document.getElementById('kpi-distance').textContent = '-- km';
+        document.getElementById('kpi-duration').textContent = '--';
+        document.getElementById('kpi-arrival').textContent = '--:--';
+        document.getElementById('kpi-fuel').textContent = '₹--';
+        document.getElementById('kpi-perks').textContent = '₹--';
+        document.getElementById('kpi-xp').textContent = '+-- XP';
+        document.getElementById('map-route-title').textContent = 'Plan a route to see details';
+        document.getElementById('map-highway-pill').textContent = '--';
+        document.getElementById('map-fuel-breakdown').textContent = '--';
+        document.getElementById('stops-count-badge').textContent = '0 Stops';
+        document.getElementById('itinerary-list').innerHTML =
+          '<div class="p-gutter-md rounded-lg bg-surface text-on-surface-variant font-body text-body-md">Enter a start and destination, then click Route to build your itinerary.</div>';
+        document.getElementById('night-warning-banner').hidden = true;
+        document.getElementById('current-pass-chip').textContent = 'Active: --';
+        const verdictBox = document.getElementById('pass-verdict-box');
+        verdictBox.className = 'rounded-lg p-gutter-md border font-body text-body-md';
+        verdictBox.textContent = '';
+        document.getElementById('pass-comparison-tbody').innerHTML = '';
+        document.getElementById('playlist-mood-label').textContent = 'Road Playlist';
+        document.getElementById('playlist-duration-chip').textContent = '--';
+        document.getElementById('playlist-tracks').innerHTML = '';
+        document.getElementById('now-playing-title').textContent = 'Select a track to preview';
+        document.getElementById('now-playing-artist').textContent = 'Sized to your drive time';
+        if (routeLayerGroup) routeLayerGroup.clearLayers();
+        renderCuratedRoutes();
+      }
+
+      async function refreshStopsAndItinerary(rediscover = true) {
+        if (!currentRouteData) return;
+        const vehicle = getVehicle();
+
+        if (rediscover) {
+          discoveredStops = await ROUTING.discoverStopsForRoute(
+            currentRouteData,
+            vehicle,
+            selectedMoodId,
+            matchedCuratedRoute
+          );
+          selectedStopIds = new Set(discoveredStops.map((s) => s.id));
+        }
+
+        currentItinerary = ROUTING.buildItinerary({
+          origin: originPlace,
+          dest: destPlace,
+          routeData: currentRouteData,
+          stops: discoveredStops,
+          selectedStopIds: Array.from(selectedStopIds),
+          vehicle,
+          mileage: mileageInput.value,
+          fuelPrice: fuelPriceInput.value,
+          moodId: selectedMoodId,
+          leaveTime: leaveInput.value,
+          matchedCuratedRoute,
+        });
+
+        renderItineraryUI();
+        renderMap();
+      }
+
+      function renderItineraryUI() {
+        const it = currentItinerary;
+        if (!it) return;
+
+        // KPIs
+        document.getElementById('kpi-distance').textContent = `${it.distanceKm} km`;
+        document.getElementById('kpi-duration').textContent = it.totalDurationLabel;
+        document.getElementById('kpi-arrival').textContent = it.arrivalTime;
+        document.getElementById('kpi-fuel').textContent = `₹${it.fuelCostRs.toLocaleString('en-IN')}`;
+        document.getElementById('kpi-perks').textContent = `₹${it.totalPerkValue.toLocaleString('en-IN')}`;
+
+        const activeTier = STORE.getActivePassTier(appState);
+        const mult = activeTier.xpMultiplier || 1;
+        document.getElementById('kpi-xp').textContent =
+          mult > 1 ? `+${it.totalXp * mult} XP (2×)` : `+${it.totalXp} XP`;
+
+        document.getElementById('map-route-title').textContent = `${it.origin.name} → ${it.dest.name}`;
+        document.getElementById('map-highway-pill').textContent = it.highway;
+        document.getElementById('map-fuel-breakdown').textContent =
+          `${it.fuelUnits} ${it.fuelUnit} ${it.fuelLabel} (~₹${it.fuelCostRs}) • Drive ${it.driveDurationLabel}`;
+        document.getElementById('stops-count-badge').textContent = `${it.stops.length} of ${discoveredStops.length} Active`;
+
+        // Night warning
+        const warnBanner = document.getElementById('night-warning-banner');
+        const warnText = document.getElementById('night-warning-text');
+        if (it.nightWarning) {
+          warnText.textContent = it.nightWarning;
+          warnBanner.hidden = false;
+        } else {
+          warnBanner.hidden = true;
+        }
+
+        // Stops list (shows all discovered stops; checked ones show computed ETA)
+        const listEl = document.getElementById('itinerary-list');
+        if (discoveredStops.length === 0) {
+          listEl.innerHTML =
+            '<div class="p-gutter-md rounded-lg bg-surface text-on-surface-variant font-body text-body-md">Short hop — no mandatory pit stops needed, or pick a longer corridor above.</div>';
+        } else {
+          listEl.innerHTML = discoveredStops
+            .map((stop, idx) => {
+              const isIncluded = selectedStopIds.has(stop.id);
+              const timed = it.stops.find((s) => s.id === stop.id);
+              const badgeTag = stop.isCurated
+                ? '<span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-milestone-yellow text-on-milestone-yellow">Verified Stop</span>'
+                : stop.isLiveOsm
+                ? '<span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-success-container text-on-success-container">Live OSM Hub</span>'
+                : '<span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-surface-container-low text-on-surface-variant">Route Hub</span>';
+
+              return `
+                <div class="rounded-lg border ${isIncluded ? 'border-outline-variant bg-surface' : 'border-dashed border-outline bg-surface/50 opacity-65'} p-gutter-md flex flex-col gap-gutter-xs transition-opacity">
+                  <div class="flex items-start justify-between gap-gutter-sm">
+                    <div class="flex items-start gap-gutter-sm min-w-0">
+                      <input type="checkbox" data-stop-toggle="${stop.id}" ${isIncluded ? 'checked' : ''} aria-label="Include ${stop.name}" class="mt-1 rounded border-outline text-tarmac focus:ring-milestone-yellow cursor-pointer">
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <span class="font-mono text-xs text-on-surface-variant">${String(idx + 1).padStart(2, '0')}</span>
+                          <h3 class="font-title text-title-md text-on-surface leading-tight">${stop.name}</h3>
+                          ${badgeTag}
+                        </div>
+                        <p class="font-mono text-xs text-on-surface-variant mt-0.5">
+                          KM ${stop.kmFromStart} • ${stop.category}
+                          ${timed ? ` • <strong class="${timed.isNight ? 'text-brake-red' : 'text-on-surface'}">ETA ${timed.eta}</strong> (${stop.dwellMin}m halt)` : ' • Skipped'}
+                        </p>
+                      </div>
+                    </div>
+                    <span class="font-mono text-xs px-2 py-0.5 rounded-full bg-success-container text-on-success-container shrink-0 tabular-nums">Save ₹${stop.perkValue}</span>
+                  </div>
+                  <p class="font-body text-body-md text-on-surface-variant pl-6">
+                    <span class="font-semibold text-on-surface">Perk:</span> ${stop.perkTitle}
+                  </p>
+                </div>
+              `;
+            })
+            .join('');
+
+          listEl.querySelectorAll('input[data-stop-toggle]').forEach((cb) => {
+            cb.addEventListener('change', () => {
+              const id = cb.dataset.stopToggle;
+              if (cb.checked) selectedStopIds.add(id);
+              else selectedStopIds.delete(id);
+              refreshStopsAndItinerary(false);
+            });
+          });
+        }
+
+        // Honest Pass Comparison Table
+        document.getElementById('current-pass-chip').textContent = `Active: ${activeTier.name}`;
+        const verdictBox = document.getElementById('pass-verdict-box');
+        if (it.recommendedPassId) {
+          verdictBox.className = 'rounded-lg p-gutter-md border border-highway-green/40 bg-success-container text-on-success-container font-body text-body-md';
+        } else {
+          verdictBox.className = 'rounded-lg p-gutter-md border border-brake-red/40 bg-error-container text-on-error-container font-body text-body-md';
+        }
+        verdictBox.textContent = it.passVerdict;
+
+        const tbody = document.getElementById('pass-comparison-tbody');
+        tbody.innerHTML = it.passComparison
+          .map((p) => {
+            const isCurrent = appState.pass.tierId === p.id;
+            const isRec = it.recommendedPassId === p.id;
+            const netClass = p.netGain >= 0 ? 'text-highway-green font-semibold' : 'text-brake-red';
+            const netText = p.netGain >= 0 ? `+₹${p.netGain}` : `-₹${Math.abs(p.netGain)}`;
+
+            return `
+              <tr class="${isRec ? 'bg-primary-container/40' : ''}">
+                <td class="px-gutter-md py-gutter-sm">
+                  <div class="font-title text-title-md text-on-surface flex items-center gap-1.5">
+                    <span>${p.name}</span>
+                    ${isRec ? '<span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-milestone-yellow text-on-milestone-yellow">Best Today</span>' : ''}
+                  </div>
+                  <div class="font-body text-xs text-on-surface-variant">${p.validityLabel} • ${p.coveredCount}/${it.stops.length} stops</div>
+                </td>
+                <td class="px-gutter-md py-gutter-sm font-mono text-mono-md text-right tabular-nums">₹${p.price}</td>
+                <td class="px-gutter-md py-gutter-sm font-mono text-mono-md text-right tabular-nums">₹${p.tripSavings}</td>
+                <td class="px-gutter-md py-gutter-sm font-mono text-mono-md text-right tabular-nums ${netClass}">${netText}</td>
+                <td class="px-gutter-md py-gutter-sm text-right">
+                  ${
+                    isCurrent
+                      ? '<span class="inline-flex items-center px-2 py-1 rounded bg-success-container text-on-success-container font-label text-xs">Active</span>'
+                      : `<button type="button" data-activate-pass="${p.id}" class="px-2.5 py-1 rounded bg-tarmac text-milestone-yellow font-label text-xs hover:bg-milestone-yellow hover:text-on-milestone-yellow transition-colors cursor-pointer">Select</button>`
+                  }
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+
+        tbody.querySelectorAll('button[data-activate-pass]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            appState = STORE.activatePass(btn.dataset.activatePass);
+            renderItineraryUI();
+          });
+        });
+
+        // Drive-Matched Road Playlist
+        const moodObj = DATA.moods.find((m) => m.id === selectedMoodId) || DATA.moods[0];
+        document.getElementById('playlist-mood-label').textContent = `${moodObj.name} Mix`;
+        document.getElementById('playlist-duration-chip').textContent = `${it.playlist.length} tracks • ${it.playlistDurationLabel}`;
+
+        const tracksEl = document.getElementById('playlist-tracks');
+        tracksEl.innerHTML = it.playlist
+          .map((t, idx) => {
+            const mins = Math.floor(t.durationSec / 60);
+            const secs = String(t.durationSec % 60).padStart(2, '0');
+            const isPlaying = playingTrackIndex === idx;
+            return `
+              <li>
+                <button type="button" data-track-idx="${idx}" class="w-full text-left px-gutter-sm py-2 rounded ${isPlaying ? 'bg-milestone-yellow text-on-milestone-yellow' : 'hover:bg-surface-container-high text-on-tarmac'} flex items-center justify-between gap-2 transition-colors cursor-pointer">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="font-mono text-xs opacity-75 w-5 shrink-0">${String(idx + 1).padStart(2, '0')}</span>
+                    <div class="min-w-0">
+                      <div class="font-label text-label-sm truncate">${t.title}</div>
+                      <div class="text-[11px] opacity-75 truncate">${t.artist} • ${t.bpm} BPM</div>
+                    </div>
+                  </div>
+                  <span class="font-mono text-xs shrink-0 tabular-nums">${mins}:${secs}</span>
+                </button>
+              </li>
+            `;
+          })
+          .join('');
+
+        tracksEl.querySelectorAll('button[data-track-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = parseInt(btn.dataset.trackIdx, 10);
+            toggleTrackPlay(idx);
+          });
+        });
+      }
+
+      function renderMap() {
+        if (!map || !routeLayerGroup || !currentItinerary) return;
+        routeLayerGroup.clearLayers();
+
+        const coords = currentItinerary.routeCoords;
+        if (!coords || coords.length < 2) return;
+
+        // Tarmac casing + Milestone Yellow highway line
+        L.polyline(coords, { color: '#1B1F24', weight: 8, opacity: 0.9 }).addTo(routeLayerGroup);
+        const yellowLine = L.polyline(coords, { color: '#FFC21A', weight: 4, opacity: 1 }).addTo(routeLayerGroup);
+
+        // Start & Destination pins
+        const makePin = (bg, fg, text) =>
+          L.divIcon({
+            className: 'psp-map-pin',
+            iconSize: [30, 30],
+            iconAnchor: [15, 15],
+            html: `<div style="width:30px;height:30px;border-radius:9999px;background:${bg};color:${fg};border:2px solid #1B1F24;display:flex;align-items:center;justify-content:center;font-family:JetBrains Mono,monospace;font-weight:700;font-size:11px;box-shadow:0 2px 6px rgba(0,0,0,0.35);">${text}</div>`,
+          });
+
+        L.marker([currentItinerary.origin.lat, currentItinerary.origin.lng], {
+          icon: makePin('#0E7C52', '#FFFFFF', 'GO'),
+        })
+          .bindPopup(`<strong>Start: ${currentItinerary.origin.name}</strong><br>Rollout ${currentItinerary.leaveTime}`)
+          .addTo(routeLayerGroup);
+
+        L.marker([currentItinerary.dest.lat, currentItinerary.dest.lng], {
+          icon: makePin('#D8432F', '#FFFFFF', 'END'),
+        })
+          .bindPopup(
+            `<strong>Destination: ${currentItinerary.dest.name}</strong><br>${currentItinerary.distanceKm} km • ETA ${currentItinerary.arrivalTime}`
+          )
+          .addTo(routeLayerGroup);
+
+        // Pit Stop Markers
+        currentItinerary.stops.forEach((stop, idx) => {
+          const pin = makePin('#FFC21A', '#1B1F24', String(idx + 1).padStart(2, '0'));
+          L.marker([stop.lat, stop.lng], { icon: pin })
+            .bindPopup(
+              `<div style="min-width:190px;">
+                <div style="font-weight:700;font-size:14px;color:#1B1F24;">${stop.name}</div>
+                <div style="font-size:12px;color:#5D5F5C;margin:2px 0;">KM ${stop.kmFromStart} • ETA ${stop.eta} (${stop.dwellMin}m halt)</div>
+                <div style="font-size:12px;color:#0E7C52;font-weight:600;margin-top:4px;">Perk: ${stop.perkTitle} (Save ₹${stop.perkValue})</div>
+              </div>`
+            )
+            .addTo(routeLayerGroup);
+        });
+
+        map.fitBounds(yellowLine.getBounds(), { padding: [36, 36] });
+      }
+
+      // Web Audio chill road groove synth (zero external audio dependencies)
+      function stopRoadSynth() {
+        if (audioTimer) {
+          clearInterval(audioTimer);
+          audioTimer = null;
+        }
+        playingTrackIndex = null;
+        document.getElementById('playlist-play-icon').textContent = 'play_arrow';
+        renderItineraryUI();
+      }
+
+      function toggleTrackPlay(idx) {
+        if (!currentItinerary || !currentItinerary.playlist.length) return;
+        const targetIdx = idx === undefined ? (playingTrackIndex === null ? 0 : playingTrackIndex) : idx;
+        if (playingTrackIndex === targetIdx && audioTimer) {
+          stopRoadSynth();
+          return;
+        }
+        stopRoadSynth();
+        playingTrackIndex = targetIdx;
+        const track = currentItinerary.playlist[targetIdx];
+        document.getElementById('now-playing-title').textContent = track.title;
+        document.getElementById('now-playing-artist').textContent = `${track.artist} • ${track.bpm} BPM (Live Synth Preview)`;
+        document.getElementById('playlist-play-icon').textContent = 'pause';
+        renderItineraryUI();
+
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!audioCtx) audioCtx = new Ctx();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const scale = [220, 261.63, 293.66, 329.63, 392.0, 440];
+          let step = 0;
+          const intervalMs = Math.round((60 / (track.bpm || 110)) * 500);
+          const playBeat = () => {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = selectedMoodId === 'night' || selectedMoodId === 'game' ? 'triangle' : 'sine';
+            osc.frequency.value = scale[(step + targetIdx) % scale.length];
+            gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.26);
+            step++;
+          };
+          playBeat();
+          audioTimer = setInterval(playBeat, intervalMs);
+        } catch (e) {
+          // Audio blocked by browser policy
+        }
+      }
+
+      // Wire events
+      document.getElementById('playlist-play-btn').addEventListener('click', () => {
+        if (playingTrackIndex !== null && audioTimer) stopRoadSynth();
+        else toggleTrackPlay(0);
+      });
+
+      document.getElementById('swap-places-btn').addEventListener('click', () => {
+        const tmp = originPlace;
+        originPlace = destPlace;
+        destPlace = tmp;
+        const originText = originInput.value;
+        originInput.value = destInput.value;
+        destInput.value = originText;
+        resetPlannerResults();
+      });
+
+      document.getElementById('plan-route-btn').addEventListener('click', planCurrentTrip);
+      leaveInput.addEventListener('change', () => refreshStopsAndItinerary(false));
+      mileageInput.addEventListener('change', () => refreshStopsAndItinerary(false));
+      fuelPriceInput.addEventListener('change', () => refreshStopsAndItinerary(false));
+      document.getElementById('recenter-map-btn').addEventListener('click', renderMap);
+
+      function buildTripPayload() {
+        if (!currentItinerary) return null;
+        const v = getVehicle();
+        return {
+          id: 'active-' + Date.now(),
+          originName: currentItinerary.origin.name,
+          destName: currentItinerary.dest.name,
+          origin: currentItinerary.origin,
+          dest: currentItinerary.dest,
+          highway: currentItinerary.highway,
+          summary: `${currentItinerary.highway} • ${v.name} • ${currentItinerary.stops.length} pit stops planned.`,
+          distanceKm: currentItinerary.distanceKm,
+          leaveTime: currentItinerary.leaveTime,
+          arrivalTime: currentItinerary.arrivalTime,
+          durationMin: currentItinerary.totalDurationMin,
+          fuelCostRs: currentItinerary.fuelCostRs,
+          vehicleId: v.id,
+          vehicleName: v.name,
+          moodId: selectedMoodId,
+          nightWarning: currentItinerary.nightWarning,
+          routeCoords: currentItinerary.routeCoords,
+          stops: currentItinerary.stops,
+        };
+      }
+
+      document.getElementById('save-history-btn').addEventListener('click', () => {
+        const payload = buildTripPayload();
+        if (!payload) return;
+        STORE.saveTripToHistory(payload, 'Saved');
+        const lbl = document.getElementById('save-history-label');
+        lbl.textContent = 'Saved to History ✓';
+      });
+
+      document.getElementById('save-active-trip-btn').addEventListener('click', () => {
+        const payload = buildTripPayload();
+        if (!payload) return;
+        STORE.setActiveTrip(payload, true);
+        const lbl = document.getElementById('save-active-trip-label');
+        lbl.textContent = 'Saved! Opening Dashboard...';
+        setTimeout(() => {
+          window.location.href = 'dashboard.html';
+        }, 500);
+      });
+
+      // Handle URL query params (from Trip History "Re-plan" or Perks "Plan with Stop")
+      const params = new URLSearchParams(window.location.search);
+      const qOrigin = params.get('origin');
+      const qDest = params.get('dest');
+      const qRoute = params.get('route');
+
+      initMap();
+      syncVehicleDefaults();
+      renderVehicles();
+      renderMoods();
+      renderCuratedRoutes();
+
+      if (qRoute) {
+        const found = DATA.routes.find((r) => r.id === qRoute);
+        if (found) {
+          originPlace = { name: found.originName, lat: found.origin.lat, lng: found.origin.lng };
+          destPlace = { name: found.destName, lat: found.dest.lat, lng: found.dest.lng };
+          originInput.value = found.originName;
+          destInput.value = found.destName;
+          leaveInput.value = found.defaultLeave;
+          matchedCuratedRoute = found;
+          renderCuratedRoutes();
+        }
+      } else if (qOrigin && qDest) {
+        originInput.value = qOrigin;
+        destInput.value = qDest;
+      }
+
+    })();
+  </script>
+</body></html>
