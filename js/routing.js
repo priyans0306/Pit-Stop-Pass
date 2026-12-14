@@ -282,6 +282,51 @@
     ],
   };
 
+  const VEHICLE_PERK_REPLACEMENTS = {
+    car: [
+      ['helmet valet', 'priority car parking'],
+      ['helmet lock', 'secure car parking'],
+      ['visor clean', 'windshield clean'],
+      ['chain lube bay', 'tyre-pressure check'],
+      ['chain tension check', 'tyre-pressure check'],
+      ['chain lube', 'tyre-pressure check'],
+      ['bike bay', 'car parking'],
+      ['rider lounge', 'travel lounge'],
+      ['EV/fuel cashback', 'fuel cashback'],
+      ['fuel/EV cashback', 'fuel cashback'],
+      ['EV/fuel credit', 'fuel credit'],
+      ['fuel/EV credit', 'fuel credit'],
+      ['EV charge credit', 'fuel credit'],
+    ],
+    ev: [
+      ['helmet valet', 'reserved charging bay'],
+      ['helmet lock', 'reserved charging bay'],
+      ['visor clean', 'windshield clean'],
+      ['chain lube bay', 'charging-bay check'],
+      ['chain tension check', 'charging-bay check'],
+      ['chain lube', 'charging-bay check'],
+      ['bike bay', 'EV charging bay'],
+      ['rider lounge', 'EV lounge'],
+      ['fuel/EV cashback', 'EV charging cashback'],
+      ['EV/fuel cashback', 'EV charging cashback'],
+      ['fuel/EV credit', 'EV charging credit'],
+      ['EV/fuel credit', 'EV charging credit'],
+      ['fuel credit', 'EV charging credit'],
+    ],
+  };
+
+  function personalizeStopForVehicle(stop, vehicle) {
+    const vehicleType = vehicle.id === 'ev' ? 'ev' : vehicle.id.startsWith('bike-') ? 'bike' : 'car';
+    const replacements = VEHICLE_PERK_REPLACEMENTS[vehicleType] || [];
+    let perkTitle = stop.perkTitle;
+
+    for (const [from, to] of replacements) {
+      perkTitle = perkTitle.split(from).join(to);
+    }
+
+    return { ...stop, perkTitle };
+  }
+
   /**
    * Discovers curated partner stops along the route, and for custom corridors
    * enriches with real Overpass OSM roadside stops or spaced Pit Stop Pass hubs.
@@ -305,7 +350,7 @@
         if (isSameRoute || (kmAlong >= 15 && kmAlong <= routeData.distanceKm - 10)) {
           const moodMatch = stop.moods && stop.moods.includes(moodId);
           matchedCurated.push({
-            ...stop,
+            ...personalizeStopForVehicle(stop, vehicle),
             kmFromStart: isSameRoute ? stop.kmFromStart : kmAlong,
             moodMatch,
             isCurated: true,
@@ -371,7 +416,7 @@
           ? `${bestOsm.tags.name} (PSP Partner)`
           : `${routeData.highwayLabel} Mile-${kmTarget} Pit Hub`;
 
-        generatedStops.push({
+        generatedStops.push(personalizeStopForVehicle({
           id: `custom-stop-${kmTarget}-${idx}`,
           name: stopName,
           town: bestOsm && bestOsm.tags['addr:city'] ? bestOsm.tags['addr:city'] : `KM ${kmTarget}`,
@@ -390,7 +435,7 @@
           rating: 4.6,
           isCurated: false,
           isLiveOsm: Boolean(bestOsm),
-        });
+        }, vehicle));
       });
     }
 
